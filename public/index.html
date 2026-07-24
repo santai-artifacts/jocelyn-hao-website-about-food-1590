@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NutriFacts - Food & Nutrition Database</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            emerald: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' },
+            amber: { 50: '#fffbeb', 100: '#fef3c7', 500: '#f59e0b', 600: '#d97706' },
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .gradient-bg {
+      background: linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%);
+    }
+    .card-hover {
+      transition: all 0.3s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+    }
+    .nutrient-bar {
+      transition: width 0.6s ease-out;
+    }
+    .modal-overlay {
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(4px);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-content {
+      animation: fadeIn 0.2s ease-out;
+    }
+    .pulse-dot {
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-emerald-50 via-white to-amber-50 min-h-screen">
+  <!-- Header -->
+  <header class="gradient-bg text-white py-6 px-4 shadow-lg sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display text-2xl font-bold">NutriFacts</h1>
+          <p class="text-emerald-100 text-sm">Food & Nutrition Database</p>
+        </div>
+      </div>
+
+      <button id="favoritesBtn" class="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-4 py-2 rounded-full transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+        </svg>
+        <span class="font-medium">Favorites</span>
+        <span id="favCount" class="bg-white text-emerald-600 text-sm font-bold px-2 py-0.5 rounded-full">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Search & Filter Bar -->
+  <div class="max-w-7xl mx-auto px-4 py-8">
+    <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+      <div class="flex flex-col md:flex-row gap-4">
+        <!-- Search -->
+        <div class="flex-1 relative">
+          <svg class="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+          </svg>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Search foods..."
+            class="w-full pl-12 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:border-emerald-500 focus:outline-none transition-colors"
+          >
+        </div>
+
+        <!-- Category Filter -->
+        <div class="relative min-w-[200px]">
+          <select id="categoryFilter" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-emerald-500 focus:outline-none appearance-none bg-white cursor-pointer">
+            <option value="">All Categories</option>
+          </select>
+          <svg class="w-5 h-5 absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+        <div class="bg-emerald-50 rounded-xl p-4 text-center">
+          <div class="text-3xl font-bold text-emerald-600" id="totalFoods">-</div>
+          <div class="text-sm text-gray-600 mt-1">Foods</div>
+        </div>
+        <div class="bg-amber-50 rounded-xl p-4 text-center">
+          <div class="text-3xl font-bold text-amber-600" id="totalCategories">-</div>
+          <div class="text-sm text-gray-600 mt-1">Categories</div>
+        </div>
+        <div class="bg-blue-50 rounded-xl p-4 text-center">
+          <div class="text-3xl font-bold text-blue-600" id="avgProtein">-</div>
+          <div class="text-sm text-gray-600 mt-1">Avg Protein (g)</div>
+        </div>
+        <div class="bg-purple-50 rounded-xl p-4 text-center">
+          <div class="text-3xl font-bold text-purple-600" id="avgCalories">-</div>
+          <div class="text-sm text-gray-600 mt-1">Avg Calories</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Food Grid -->
+    <div id="foodGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <!-- Foods will be loaded here -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-16">
+      <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+      </div>
+      <h3 class="text-xl font-semibold text-gray-700 mb-2">No foods found</h3>
+      <p class="text-gray-500">Try adjusting your search or filter</p>
+    </div>
+  </div>
+
+  <!-- Food Detail Modal -->
+  <div id="foodModal" class="fixed inset-0 z-50 hidden">
+    <div class="modal-overlay absolute inset-0" onclick="closeModal()"></div>
+    <div class="modal-content absolute inset-4 md:inset-20 lg:inset-32 bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div id="modalContent" class="flex-1 overflow-y-auto">
+        <!-- Modal content loaded dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Favorites Modal -->
+  <div id="favoritesModal" class="fixed inset-0 z-50 hidden">
+    <div class="modal-overlay absolute inset-0" onclick="closeFavoritesModal()"></div>
+    <div class="modal-content absolute inset-4 md:inset-20 lg:inset-32 bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div class="p-6 border-b border-gray-200 flex items-center justify-between">
+        <h2 class="text-2xl font-bold text-gray-800">Your Favorites</h2>
+        <button onclick="closeFavoritesModal()" class="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors">
+          <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div id="favoritesContent" class="flex-1 overflow-y-auto p-6">
+        <!-- Favorites loaded dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allFoods = [];
+    let favorites = new Set();
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      loadCategories();
+      loadFoods();
+      loadFavorites();
+
+      document.getElementById('searchInput').addEventListener('input', debounce(filterFoods, 300));
+      document.getElementById('categoryFilter').addEventListener('change', filterFoods);
+    });
+
+    async function loadCategories() {
+      const res = await fetch('/api/categories');
+      const categories = await res.json();
+      const select = document.getElementById('categoryFilter');
+      categories.forEach(cat => {
+        const option = document.createElement('option');
+        option.value = cat;
+        option.textContent = cat;
+        select.appendChild(option);
+      });
+    }
+
+    async function loadFoods() {
+      const res = await fetch('/api/foods');
+      allFoods = await res.json();
+      renderFoods(allFoods);
+      updateStats(allFoods);
+    }
+
+    async function loadFavorites() {
+      const res = await fetch('/api/favorites');
+      const favs = await res.json();
+      favorites = new Set(favs.map(f => f.id));
+      updateFavoritesCount();
+    }
+
+    function renderFoods(foods) {
+      const grid = document.getElementById('foodGrid');
+      const emptyState = document.getElementById('emptyState');
+
+      if (foods.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      grid.innerHTML = foods.map(food => `
+        <div class="bg-white rounded-2xl shadow-md overflow-hidden card-hover cursor-pointer" onclick="openFoodDetail(${food.id})">
+          <div class="h-40 bg-gradient-to-br from-emerald-100 to-amber-100 flex items-center justify-center relative">
+            <div class="text-6xl">${getFoodEmoji(food.category)}</div>
+            <button
+              onclick="event.stopPropagation(); toggleFavorite(${food.id})"
+              class="absolute top-3 right-3 w-10 h-10 rounded-full ${favorites.has(food.id) ? 'bg-red-500 text-white' : 'bg-white/80 text-gray-600 hover:bg-white'} flex items-center justify-center transition-all shadow-md"
+            >
+              <svg class="w-5 h-5" fill="${favorites.has(food.id) ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+              </svg>
+            </button>
+          </div>
+          <div class="p-5">
+            <div class="flex items-start justify-between mb-2">
+              <h3 class="font-semibold text-lg text-gray-800">${food.name}</h3>
+              <span class="text-xs px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full">${food.category}</span>
+            </div>
+            <p class="text-sm text-gray-500 mb-3">${food.serving_size}</p>
+            <div class="flex items-baseline gap-1 mb-3">
+              <span class="text-3xl font-bold text-emerald-600">${Math.round(food.calories)}</span>
+              <span class="text-sm text-gray-500">calories</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-blue-50 rounded-lg py-2">
+                <div class="text-sm font-bold text-blue-600">${food.protein}g</div>
+                <div class="text-xs text-gray-500">Protein</div>
+              </div>
+              <div class="bg-amber-50 rounded-lg py-2">
+                <div class="text-sm font-bold text-amber-600">${food.carbs}g</div>
+                <div class="text-xs text-gray-500">Carbs</div>
+              </div>
+              <div class="bg-purple-50 rounded-lg py-2">
+                <div class="text-sm font-bold text-purple-600">${food.fat}g</div>
+                <div class="text-xs text-gray-500">Fat</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateStats(foods) {
+      document.getElementById('totalFoods').textContent = foods.length;
+      const categories = new Set(foods.map(f => f.category));
+      document.getElementById('totalCategories').textContent = categories.size;
+      const avgProtein = (foods.reduce((sum, f) => sum + f.protein, 0) / foods.length).toFixed(1);
+      const avgCalories = Math.round(foods.reduce((sum, f) => sum + f.calories, 0) / foods.length);
+      document.getElementById('avgProtein').textContent = avgProtein;
+      document.getElementById('avgCalories').textContent = avgCalories;
+    }
+
+    function filterFoods() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const category = document.getElementById('categoryFilter').value;
+
+      let filtered = allFoods;
+
+      if (search) {
+        filtered = filtered.filter(f => f.name.toLowerCase().includes(search));
+      }
+
+      if (category) {
+        filtered = filtered.filter(f => f.category === category);
+      }
+
+      renderFoods(filtered);
+    }
+
+    async function openFoodDetail(id) {
+      const res = await fetch(`/api/foods/${id}`);
+      const food = await res.json();
+
+      const maxCalories = 500;
+      const maxProtein = 35;
+      const maxCarbs = 50;
+      const maxFat = 25;
+
+      document.getElementById('modalContent').innerHTML = `
+        <div class="relative">
+          <button onclick="closeModal()" class="absolute top-4 right-4 w-12 h-12 rounded-full bg-white/90 hover:bg-white shadow-lg flex items-center justify-center transition-colors z-10">
+            <svg class="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+
+          <!-- Header -->
+          <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 px-8 py-12 text-white">
+            <div class="text-center">
+              <div class="text-8xl mb-4">${getFoodEmoji(food.category)}</div>
+              <h2 class="font-display text-4xl font-bold mb-2">${food.name}</h2>
+              <div class="flex items-center justify-center gap-4">
+                <span class="px-3 py-1 bg-white/20 rounded-full">${food.category}</span>
+                <span class="px-3 py-1 bg-white/20 rounded-full">${food.serving_size}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Content -->
+          <div class="p-8">
+            <!-- Calories Highlight -->
+            <div class="bg-gradient-to-r from-amber-50 to-orange-50 rounded-2xl p-6 mb-8 text-center">
+              <div class="text-sm text-amber-700 font-medium mb-1">Calories</div>
+              <div class="text-5xl font-bold text-amber-600">${Math.round(food.calories)}</div>
+              <div class="text-sm text-gray-500 mt-1">per serving</div>
+            </div>
+
+            <!-- Macronutrients -->
+            <h3 class="text-xl font-bold text-gray-800 mb-4">Macronutrients</h3>
+            <div class="space-y-4 mb-8">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="font-medium text-gray-700">Protein</span>
+                  <span class="font-bold text-blue-600">${food.protein}g</span>
+                </div>
+                <div class="h-3 bg-gray-100 rounded-full overflow-hidden">
+                  <div class="nutrient-bar h-full bg-gradient-to-r from-blue-400 to-blue-600 rounded-full" style="width: ${Math.min((food.protein / maxProtein) * 100, 100)}%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="font-medium text-gray-700">Carbohydrates</span>
+                  <span class="font-bold text-amber-600">${food.carbs}g</span>
+                </div>
+                <div class="h-3 bg-gray-100 rounded-full overflow-hidden">
+                  <div class="nutrient-bar h-full bg-gradient-to-r from-amber-400 to-amber-600 rounded-full" style="width: ${Math.min((food.carbs / maxCarbs) * 100, 100)}%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="font-medium text-gray-700">Fat</span>
+                  <span class="font-bold text-purple-600">${food.fat}g</span>
+                </div>
+                <div class="h-3 bg-gray-100 rounded-full overflow-hidden">
+                  <div class="nutrient-bar h-full bg-gradient-to-r from-purple-400 to-purple-600 rounded-full" style="width: ${Math.min((food.fat / maxFat) * 100, 100)}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Additional Info -->
+            <h3 class="text-xl font-bold text-gray-800 mb-4">Additional Info</h3>
+            <div class="grid grid-cols-2 gap-4">
+              ${food.fiber !== null ? `
+              <div class="bg-emerald-50 rounded-xl p-4">
+                <div class="text-sm text-gray-500">Fiber</div>
+                <div class="text-2xl font-bold text-emerald-600">${food.fiber}g</div>
+              </div>
+              ` : ''}
+              ${food.sugar !== null ? `
+              <div class="bg-pink-50 rounded-xl p-4">
+                <div class="text-sm text-gray-500">Sugar</div>
+                <div class="text-2xl font-bold text-pink-600">${food.sugar}g</div>
+              </div>
+              ` : ''}
+            </div>
+
+            <!-- Favorite Button -->
+            <button
+              onclick="toggleFavorite(${food.id}); openFoodDetail(${food.id})"
+              class="w-full mt-8 py-4 rounded-xl font-semibold text-lg transition-all ${favorites.has(food.id) ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-emerald-500 text-white hover:bg-emerald-600'}"
+            >
+              ${favorites.has(food.id) ? '❤️ Remove from Favorites' : '🤍 Add to Favorites'}
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('foodModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      document.getElementById('foodModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    async function toggleFavorite(foodId) {
+      if (favorites.has(foodId)) {
+        await fetch(`/api/favorites/${foodId}`, { method: 'DELETE' });
+        favorites.delete(foodId);
+      } else {
+        await fetch(`/api/favorites/${foodId}`, { method: 'POST' });
+        favorites.add(foodId);
+      }
+      updateFavoritesCount();
+      renderFoods(allFoods);
+    }
+
+    function updateFavoritesCount() {
+      document.getElementById('favCount').textContent = favorites.size;
+    }
+
+    async function openFavoritesModal() {
+      const res = await fetch('/api/favorites');
+      const favFoods = await res.json();
+
+      const content = document.getElementById('favoritesContent');
+
+      if (favFoods.length === 0) {
+        content.innerHTML = `
+          <div class="text-center py-12">
+            <div class="text-6xl mb-4">💚</div>
+            <h3 class="text-xl font-semibold text-gray-700 mb-2">No favorites yet</h3>
+            <p class="text-gray-500">Click the heart on any food to save it here</p>
+          </div>
+        `;
+      } else {
+        content.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${favFoods.map(food => `
+              <div class="flex items-center gap-4 bg-gray-50 rounded-xl p-4">
+                <div class="text-4xl">${getFoodEmoji(food.category)}</div>
+                <div class="flex-1">
+                  <h4 class="font-semibold text-gray-800">${food.name}</h4>
+                  <p class="text-sm text-gray-500">${Math.round(food.calories)} cal · ${food.protein}g protein</p>
+                </div>
+                <button onclick="toggleFavorite(${food.id}); openFavoritesModal()" class="text-red-500 hover:text-red-600">
+                  <svg class="w-6 h-6" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                  </svg>
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      document.getElementById('favoritesModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeFavoritesModal() {
+      document.getElementById('favoritesModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function getFoodEmoji(category) {
+      const emojis = {
+        'Fruits': '🍎',
+        'Vegetables': '🥦',
+        'Proteins': '🍗',
+        'Grains': '🌾',
+        'Dairy': '🥛',
+        'Nuts & Seeds': '🥜',
+      };
+      return emojis[category] || '🍽️';
+    }
+
+    function debounce(func, wait) {
+      let timeout;
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout);
+          func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+      };
+    }
+
+    document.getElementById('favoritesBtn').addEventListener('click', openFavoritesModal);
+
+    // Close modals on escape
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closeFavoritesModal();
+      }
+    });
+  </script>
+</body>
+</html>
