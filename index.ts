@@ -2,7 +2,6 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import Database from 'bun:sqlite';
 
-// Database setup
 const db = new Database(process.env.DATABASE_URL || './data/nutrition.db');
 
 db.exec(`
@@ -26,108 +25,164 @@ db.exec(`
     food_id INTEGER NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (food_id) REFERENCES foods(id)
-  )
+  );
+
+  CREATE TABLE IF NOT EXISTS meal_plan (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    week_start TEXT NOT NULL,
+    day_of_week INTEGER NOT NULL,
+    meal_type TEXT NOT NULL,
+    food_id INTEGER,
+    custom_name TEXT,
+    FOREIGN KEY (food_id) REFERENCES foods(id)
+  );
+
+  CREATE TABLE IF NOT EXISTS shopping_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    week_start TEXT NOT NULL,
+    name TEXT NOT NULL,
+    category TEXT DEFAULT 'Other',
+    quantity TEXT DEFAULT '',
+    checked INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
-// Seed initial data
+// Seed initial food data
 const existingFoods = db.query('SELECT COUNT(*) as count FROM foods').get() as { count: number };
 if (existingFoods.count === 0) {
   const foods = [
-    ['Apple', 95, 0.5, 25, 0.3, 4.4, 19, 'Fruits', '1 medium (182g)', 'https://images.unsplash.com/photo-1568702846914-96b305d2uj28?w=400'],
-    ['Banana', 105, 1.3, 27, 0.4, 3.1, 14, 'Fruits', '1 medium (118g)', 'https://images.unsplash.com/photo-1571771894821-9c9ab3a3c7df?w=400'],
-    ['Chicken Breast', 165, 31, 0, 3.6, 0, 0, 'Proteins', '100g', 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=400'],
-    ['Salmon', 208, 20, 0, 13, 0, 0, 'Proteins', '100g', 'https://images.unsplash.com/photo-1574781330855-d0db8cc6a79c?w=400'],
-    ['Brown Rice', 216, 5, 45, 1.8, 3.5, 0.7, 'Grains', '1 cup cooked (195g)', 'https://images.unsplash.com/photo-1516684732162-77cc0d875d42?w=400'],
-    ['Broccoli', 55, 3.7, 11, 0.6, 5.1, 2.2, 'Vegetables', '1 cup chopped (91g)', 'https://images.unsplash.com/photo-1459411552884-841db9b3cc2a?w=400'],
-    ['Avocado', 234, 2.9, 12, 21, 10, 0.7, 'Fruits', '1/2 avocado (100g)', 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b5a2?w=400'],
-    ['Egg', 78, 6, 0.6, 5, 0, 0.6, 'Proteins', '1 large (50g)', 'https://images.unsplash.com/photo-1498654077810-12c21d4d6dc3?w=400'],
-    ['Spinach', 7, 0.9, 1.1, 0.1, 0.7, 0.1, 'Vegetables', '1 cup raw (30g)', 'https://images.unsplash.com/photo-1576045052648-db73d4339ac8?w=400'],
-    ['Almonds', 164, 6, 6, 14, 3.5, 1.2, 'Nuts & Seeds', '1 oz (28g)', 'https://images.unsplash.com/photo-1508061253366-f7a1589dc0e3?w=400'],
-    ['Greek Yogurt', 100, 17, 6, 0.7, 0, 4.1, 'Dairy', '170g', 'https://images.unsplash.com/photo-1488477181946-6428a0291777?w=400'],
-    ['Sweet Potato', 103, 2.3, 24, 0.1, 3.8, 5, 'Vegetables', '1 medium (114g)', 'https://images.unsplash.com/photo-1596097635121-14b63b7a0c19?w=400'],
-    ['Oatmeal', 166, 6, 28, 3.6, 4, 1, 'Grains', '1 cup cooked (234g)', 'https://images.unsplash.com/photo-1517673132405-a56a62e8c8cd?w=400'],
-    ['Orange', 62, 1.2, 15, 0.2, 3.1, 12, 'Fruits', '1 medium (131g)', 'https://images.unsplash.com/photo-1547514701-42782101795e?w=400'],
-    ['Quinoa', 222, 8, 39, 3.6, 5, 0.9, 'Grains', '1 cup cooked (185g)', 'https://images.unsplash.com/photo-1586201375761-6d8b6a3c8a80?w=400'],
+    ['Apple', 95, 0.5, 25, 0.3, 4.4, 19, 'Fruits', '1 medium (182g)'],
+    ['Banana', 105, 1.3, 27, 0.4, 3.1, 14, 'Fruits', '1 medium (118g)'],
+    ['Chicken Breast', 165, 31, 0, 3.6, 0, 0, 'Proteins', '100g'],
+    ['Salmon', 208, 20, 0, 13, 0, 0, 'Proteins', '100g'],
+    ['Brown Rice', 216, 5, 45, 1.8, 3.5, 0.7, 'Grains', '1 cup cooked (195g)'],
+    ['Broccoli', 55, 3.7, 11, 0.6, 5.1, 2.2, 'Vegetables', '1 cup chopped (91g)'],
+    ['Avocado', 234, 2.9, 12, 21, 10, 0.7, 'Fruits', '1/2 avocado (100g)'],
+    ['Egg', 78, 6, 0.6, 5, 0, 0.6, 'Proteins', '1 large (50g)'],
+    ['Spinach', 7, 0.9, 1.1, 0.1, 0.7, 0.1, 'Vegetables', '1 cup raw (30g)'],
+    ['Almonds', 164, 6, 6, 14, 3.5, 1.2, 'Nuts & Seeds', '1 oz (28g)'],
+    ['Greek Yogurt', 100, 17, 6, 0.7, 0, 4.1, 'Dairy', '170g'],
+    ['Sweet Potato', 103, 2.3, 24, 0.1, 3.8, 5, 'Vegetables', '1 medium (114g)'],
+    ['Oatmeal', 166, 6, 28, 3.6, 4, 1, 'Grains', '1 cup cooked (234g)'],
+    ['Orange', 62, 1.2, 15, 0.2, 3.1, 12, 'Fruits', '1 medium (131g)'],
+    ['Quinoa', 222, 8, 39, 3.6, 5, 0.9, 'Grains', '1 cup cooked (185g)'],
   ];
-
-  const insert = db.prepare('INSERT INTO foods (name, calories, protein, carbs, fat, fiber, sugar, category, serving_size, image_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-  for (const food of foods) {
-    insert.run(...food);
-  }
+  const insert = db.prepare('INSERT INTO foods (name, calories, protein, carbs, fat, fiber, sugar, category, serving_size) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  for (const food of foods) insert.run(...food as any[]);
 }
 
 const app = new Hono();
-
 app.use('/*', cors());
 
-// Serve static files from public folder
-app.get('/', async (c) => {
+app.get('/', async () => {
   const file = Bun.file(`${import.meta.dir}/public/index.html`);
   return new Response(file);
 });
 
+// --- Foods ---
 app.get('/api/foods', (c) => {
   const category = c.req.query('category');
   const search = c.req.query('search');
-
   let query = 'SELECT * FROM foods';
   const params: string[] = [];
   const conditions: string[] = [];
-
-  if (category) {
-    conditions.push('category = ?');
-    params.push(category);
-  }
-
-  if (search) {
-    conditions.push('name LIKE ?');
-    params.push(`%${search}%`);
-  }
-
-  if (conditions.length > 0) {
-    query += ' WHERE ' + conditions.join(' AND ');
-  }
-
+  if (category) { conditions.push('category = ?'); params.push(category); }
+  if (search) { conditions.push('name LIKE ?'); params.push(`%${search}%`); }
+  if (conditions.length) query += ' WHERE ' + conditions.join(' AND ');
   query += ' ORDER BY name';
-
-  const foods = db.query(query).all(...params);
-  return c.json(foods);
+  return c.json(db.query(query).all(...params));
 });
 
 app.get('/api/foods/:id', (c) => {
-  const id = c.req.param('id');
-  const food = db.query('SELECT * FROM foods WHERE id = ?').get(id);
-
-  if (!food) {
-    return c.json({ error: 'Food not found' }, 404);
-  }
-
+  const food = db.query('SELECT * FROM foods WHERE id = ?').get(c.req.param('id'));
+  if (!food) return c.json({ error: 'Not found' }, 404);
   return c.json(food);
 });
 
 app.get('/api/categories', (c) => {
-  const categories = db.query('SELECT DISTINCT category FROM foods ORDER BY category').all();
-  return c.json(categories.map((c: any) => c.category));
+  const cats = db.query('SELECT DISTINCT category FROM foods ORDER BY category').all();
+  return c.json((cats as any[]).map((r: any) => r.category));
 });
 
+// --- Favorites ---
 app.get('/api/favorites', (c) => {
-  const favorites = db.query(`
-    SELECT f.* FROM foods f
-    JOIN favorites fav ON f.id = fav.food_id
-    ORDER BY fav.created_at DESC
-  `).all();
-  return c.json(favorites);
+  return c.json(db.query('SELECT f.* FROM foods f JOIN favorites fav ON f.id = fav.food_id ORDER BY fav.created_at DESC').all());
 });
-
 app.post('/api/favorites/:foodId', (c) => {
-  const foodId = c.req.param('foodId');
-  db.prepare('INSERT INTO favorites (food_id) VALUES (?)').run(foodId);
+  db.prepare('INSERT INTO favorites (food_id) VALUES (?)').run(c.req.param('foodId'));
+  return c.json({ success: true });
+});
+app.delete('/api/favorites/:foodId', (c) => {
+  db.prepare('DELETE FROM favorites WHERE food_id = ?').run(c.req.param('foodId'));
   return c.json({ success: true });
 });
 
-app.delete('/api/favorites/:foodId', (c) => {
-  const foodId = c.req.param('foodId');
-  db.prepare('DELETE FROM favorites WHERE food_id = ?').run(foodId);
+// --- Meal Plan ---
+app.get('/api/meal-plan', (c) => {
+  const week = c.req.query('week');
+  if (!week) return c.json({ error: 'week required' }, 400);
+  const meals = db.query(`
+    SELECT mp.id, mp.day_of_week, mp.meal_type, mp.food_id, mp.custom_name,
+           f.name as food_name, f.calories, f.category, f.protein, f.carbs, f.fat
+    FROM meal_plan mp
+    LEFT JOIN foods f ON mp.food_id = f.id
+    WHERE mp.week_start = ?
+  `).all(week);
+  return c.json(meals);
+});
+
+app.post('/api/meal-plan', async (c) => {
+  const { week_start, day_of_week, meal_type, food_id, custom_name } = await c.req.json();
+  db.prepare('DELETE FROM meal_plan WHERE week_start = ? AND day_of_week = ? AND meal_type = ?')
+    .run(week_start, day_of_week, meal_type);
+  if (food_id != null || custom_name) {
+    db.prepare('INSERT INTO meal_plan (week_start, day_of_week, meal_type, food_id, custom_name) VALUES (?, ?, ?, ?, ?)')
+      .run(week_start, day_of_week, meal_type, food_id ?? null, custom_name ?? null);
+  }
+  return c.json({ success: true });
+});
+
+app.delete('/api/meal-plan/:id', (c) => {
+  db.prepare('DELETE FROM meal_plan WHERE id = ?').run(c.req.param('id'));
+  return c.json({ success: true });
+});
+
+// --- Shopping List ---
+app.get('/api/shopping-list', (c) => {
+  const week = c.req.query('week');
+  if (!week) return c.json({ error: 'week required' }, 400);
+  const planFoods = db.query(`
+    SELECT DISTINCT f.id, f.name, f.category, f.serving_size, f.calories
+    FROM meal_plan mp
+    JOIN foods f ON mp.food_id = f.id
+    WHERE mp.week_start = ?
+    ORDER BY f.category, f.name
+  `).all(week);
+  const customItems = db.query('SELECT * FROM shopping_items WHERE week_start = ? ORDER BY created_at').all(week);
+  return c.json({ planFoods, customItems });
+});
+
+app.post('/api/shopping-list', async (c) => {
+  const { week_start, name, category, quantity } = await c.req.json();
+  if (!name?.trim()) return c.json({ error: 'name required' }, 400);
+  const result = db.prepare('INSERT INTO shopping_items (week_start, name, category, quantity) VALUES (?, ?, ?, ?)')
+    .run(week_start, name.trim(), category || 'Other', quantity || '');
+  return c.json({ id: result.lastInsertRowid, success: true });
+});
+
+app.patch('/api/shopping-list/:id', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json();
+  if (body.checked !== undefined)
+    db.prepare('UPDATE shopping_items SET checked = ? WHERE id = ?').run(body.checked ? 1 : 0, id);
+  if (body.name !== undefined)
+    db.prepare('UPDATE shopping_items SET name = ? WHERE id = ?').run(body.name, id);
+  return c.json({ success: true });
+});
+
+app.delete('/api/shopping-list/:id', (c) => {
+  db.prepare('DELETE FROM shopping_items WHERE id = ?').run(c.req.param('id'));
   return c.json({ success: true });
 });
 
