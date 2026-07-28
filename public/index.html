@@ -3,444 +3,204 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NutriFacts — Meal Planner</title>
+  <title>NutriFacts - Food & Nutrition Database</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            emerald: { 50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981', 600: '#059669', 700: '#047857' },
+            amber: { 50: '#fffbeb', 100: '#fef3c7', 500: '#f59e0b', 600: '#d97706' },
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    body { font-family: 'Inter', sans-serif; }
-    .font-display { font-family: 'Playfair Display', serif; }
-
-    .tab-btn { transition: all 0.2s; }
-    .tab-btn.active { background: white; color: #059669; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-
-    .card-hover { transition: all 0.25s ease; }
-    .card-hover:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(0,0,0,.09); }
-
-    .modal-overlay { background: rgba(0,0,0,.45); backdrop-filter: blur(4px); }
-    @keyframes fadeUp { from { opacity:0; transform:translateY(12px) scale(.97); } to { opacity:1; transform:none; } }
-    .modal-content { animation: fadeUp .2s ease-out; }
-
-    .nutrient-bar { transition: width .6s ease-out; }
-
-    /* Meal grid cell */
-    .meal-cell { min-height: 90px; transition: all .2s; }
-    .meal-cell-empty { border: 2px dashed #d1d5db; }
-    .meal-cell-empty:hover { border-color: #10b981; background: #f0fdf4; }
-    .meal-cell-filled-breakfast { border: 2px solid #fcd34d; background: #fffbeb; }
-    .meal-cell-filled-lunch { border: 2px solid #93c5fd; background: #eff6ff; }
-    .meal-cell-filled-dinner { border: 2px solid #c4b5fd; background: #f5f3ff; }
-
-    /* Shopping list */
-    .check-item.checked label { text-decoration: line-through; color: #9ca3af; }
-    .check-item input[type=checkbox]:checked { accent-color: #059669; }
-
-    @keyframes slideIn { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:none; } }
-    .slide-in { animation: slideIn .2s ease-out; }
-
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #f1f5f9; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .gradient-bg {
+      background: linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%);
+    }
+    .card-hover {
+      transition: all 0.3s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+    }
+    .nutrient-bar {
+      transition: width 0.6s ease-out;
+    }
+    .modal-overlay {
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(4px);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-content {
+      animation: fadeIn 0.2s ease-out;
+    }
+    .pulse-dot {
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
   </style>
 </head>
-<body class="bg-slate-50 min-h-screen">
-
-  <!-- ═══ HEADER ═══ -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4">
-      <div class="flex items-center justify-between py-3">
-        <!-- Brand -->
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 bg-emerald-600 rounded-xl flex items-center justify-center">
-            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-            </svg>
-          </div>
-          <div>
-            <span class="font-display font-bold text-lg text-slate-800">NutriFacts</span>
-            <span class="hidden sm:inline text-slate-400 text-sm ml-2">Meal Planner</span>
-          </div>
-        </div>
-
-        <!-- Tab Navigation -->
-        <nav class="bg-slate-100 rounded-xl p-1 flex gap-0.5 text-sm font-medium">
-          <button class="tab-btn active rounded-lg px-3 py-2 text-slate-600" onclick="switchTab('foods')" id="tab-foods-btn">
-            <span class="hidden sm:inline">Food Database</span>
-            <span class="sm:hidden">Foods</span>
-          </button>
-          <button class="tab-btn rounded-lg px-3 py-2 text-slate-500" onclick="switchTab('planner')" id="tab-planner-btn">
-            <span class="hidden sm:inline">Meal Planner</span>
-            <span class="sm:hidden">Planner</span>
-          </button>
-          <button class="tab-btn rounded-lg px-3 py-2 text-slate-500" onclick="switchTab('shopping')" id="tab-shopping-btn">
-            <span class="hidden sm:inline">Shopping List</span>
-            <span class="sm:hidden">Shopping</span>
-          </button>
-        </nav>
-
-        <!-- Favorites button -->
-        <button id="favoritesBtn" onclick="openFavoritesModal()"
-          class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl transition-colors text-sm font-medium text-slate-600">
-          <svg class="w-4 h-4 text-red-400" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+<body class="bg-gradient-to-br from-emerald-50 via-white to-amber-50 min-h-screen">
+  <!-- Header -->
+  <header class="gradient-bg text-white py-6 px-4 shadow-lg sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
           </svg>
-          <span id="favCount" class="text-emerald-600 font-bold">0</span>
-        </button>
+        </div>
+        <div>
+          <h1 class="font-display text-2xl font-bold">NutriFacts</h1>
+          <p class="text-emerald-100 text-sm">Food & Nutrition Database</p>
+        </div>
       </div>
+
+      <button id="favoritesBtn" class="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-4 py-2 rounded-full transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+        </svg>
+        <span class="font-medium">Favorites</span>
+        <span id="favCount" class="bg-white text-emerald-600 text-sm font-bold px-2 py-0.5 rounded-full">0</span>
+      </button>
     </div>
   </header>
 
-  <!-- ═══ TAB: FOOD DATABASE ═══ -->
-  <div id="tab-foods" class="tab-content max-w-7xl mx-auto px-4 py-8">
-    <!-- Search & Filter -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6">
-      <div class="flex flex-col sm:flex-row gap-3">
+  <!-- Search & Filter Bar -->
+  <div class="max-w-7xl mx-auto px-4 py-8">
+    <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+      <div class="flex flex-col md:flex-row gap-4">
+        <!-- Search -->
         <div class="flex-1 relative">
-          <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          <svg class="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
           </svg>
-          <input type="text" id="searchInput" placeholder="Search foods…"
-            class="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none text-sm transition-all">
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Search foods..."
+            class="w-full pl-12 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:border-emerald-500 focus:outline-none transition-colors"
+          >
         </div>
-        <div class="relative">
-          <select id="categoryFilter"
-            class="pl-3 pr-9 py-2.5 border border-slate-200 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none appearance-none bg-white cursor-pointer text-sm min-w-[160px]">
+
+        <!-- Category Filter -->
+        <div class="relative min-w-[200px]">
+          <select id="categoryFilter" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-emerald-500 focus:outline-none appearance-none bg-white cursor-pointer">
             <option value="">All Categories</option>
           </select>
-          <svg class="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+          <svg class="w-5 h-5 absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
           </svg>
         </div>
       </div>
+
       <!-- Quick Stats -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-        <div class="bg-emerald-50 rounded-xl p-3 text-center">
-          <div class="text-2xl font-bold text-emerald-600" id="totalFoods">-</div>
-          <div class="text-xs text-slate-500 mt-0.5">Foods</div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+        <div class="bg-emerald-50 rounded-xl p-4 text-center">
+          <div class="text-3xl font-bold text-emerald-600" id="totalFoods">-</div>
+          <div class="text-sm text-gray-600 mt-1">Foods</div>
         </div>
-        <div class="bg-amber-50 rounded-xl p-3 text-center">
-          <div class="text-2xl font-bold text-amber-500" id="totalCategories">-</div>
-          <div class="text-xs text-slate-500 mt-0.5">Categories</div>
+        <div class="bg-amber-50 rounded-xl p-4 text-center">
+          <div class="text-3xl font-bold text-amber-600" id="totalCategories">-</div>
+          <div class="text-sm text-gray-600 mt-1">Categories</div>
         </div>
-        <div class="bg-sky-50 rounded-xl p-3 text-center">
-          <div class="text-2xl font-bold text-sky-500" id="avgProtein">-</div>
-          <div class="text-xs text-slate-500 mt-0.5">Avg Protein (g)</div>
+        <div class="bg-blue-50 rounded-xl p-4 text-center">
+          <div class="text-3xl font-bold text-blue-600" id="avgProtein">-</div>
+          <div class="text-sm text-gray-600 mt-1">Avg Protein (g)</div>
         </div>
-        <div class="bg-violet-50 rounded-xl p-3 text-center">
-          <div class="text-2xl font-bold text-violet-500" id="avgCalories">-</div>
-          <div class="text-xs text-slate-500 mt-0.5">Avg Calories</div>
+        <div class="bg-purple-50 rounded-xl p-4 text-center">
+          <div class="text-3xl font-bold text-purple-600" id="avgCalories">-</div>
+          <div class="text-sm text-gray-600 mt-1">Avg Calories</div>
         </div>
       </div>
     </div>
 
     <!-- Food Grid -->
-    <div id="foodGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+    <div id="foodGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <!-- Foods will be loaded here -->
+    </div>
+
+    <!-- Empty State -->
     <div id="emptyState" class="hidden text-center py-16">
-      <div class="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
-        <svg class="w-10 h-10 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
         </svg>
       </div>
-      <p class="text-slate-500 font-medium">No foods found</p>
+      <h3 class="text-xl font-semibold text-gray-700 mb-2">No foods found</h3>
+      <p class="text-gray-500">Try adjusting your search or filter</p>
     </div>
   </div>
 
-  <!-- ═══ TAB: MEAL PLANNER ═══ -->
-  <div id="tab-planner" class="tab-content hidden max-w-7xl mx-auto px-4 py-8">
-    <!-- Week Navigator -->
-    <div class="flex items-center justify-between mb-6">
-      <button onclick="changeWeek(-1)"
-        class="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-emerald-400 rounded-xl text-sm font-medium text-slate-600 transition-all shadow-sm">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-        Prev
-      </button>
-      <div class="text-center">
-        <h2 class="font-semibold text-slate-800" id="weekLabel">Week of …</h2>
-        <p class="text-xs text-slate-400 mt-0.5" id="weekSubLabel"></p>
-      </div>
-      <button onclick="changeWeek(1)"
-        class="flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:border-emerald-400 rounded-xl text-sm font-medium text-slate-600 transition-all shadow-sm">
-        Next
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-      </button>
-    </div>
-
-    <!-- Grid container (horizontal scroll on mobile) -->
-    <div class="overflow-x-auto rounded-2xl shadow-sm border border-slate-200 bg-white">
-      <div style="min-width: 720px;">
-        <!-- Day headers -->
-        <div class="grid grid-cols-8 border-b border-slate-100">
-          <div class="py-3 px-3 text-xs font-semibold text-slate-400 uppercase tracking-wide"></div>
-          <div id="dayHeader-0" class="py-3 text-center text-sm font-semibold text-slate-700 border-l border-slate-100">Mon</div>
-          <div id="dayHeader-1" class="py-3 text-center text-sm font-semibold text-slate-700 border-l border-slate-100">Tue</div>
-          <div id="dayHeader-2" class="py-3 text-center text-sm font-semibold text-slate-700 border-l border-slate-100">Wed</div>
-          <div id="dayHeader-3" class="py-3 text-center text-sm font-semibold text-slate-700 border-l border-slate-100">Thu</div>
-          <div id="dayHeader-4" class="py-3 text-center text-sm font-semibold text-slate-700 border-l border-slate-100">Fri</div>
-          <div id="dayHeader-5" class="py-3 text-center text-sm font-semibold text-slate-700 border-l border-slate-100">Sat</div>
-          <div id="dayHeader-6" class="py-3 text-center text-sm font-semibold text-slate-700 border-l border-slate-100">Sun</div>
-        </div>
-        <!-- Rows -->
-        <div id="mealGrid"></div>
-      </div>
-    </div>
-
-    <!-- Totals -->
-    <div class="mt-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-      <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">Daily Calorie Estimates</h3>
-      <div class="grid grid-cols-7 gap-2" id="calorieFooter"></div>
-    </div>
-
-    <div class="mt-4 flex justify-end">
-      <button onclick="switchTab('shopping')"
-        class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-colors">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
-        </svg>
-        View Shopping List
-      </button>
-    </div>
-  </div>
-
-  <!-- ═══ TAB: SHOPPING LIST ═══ -->
-  <div id="tab-shopping" class="tab-content hidden max-w-3xl mx-auto px-4 py-8">
-    <div class="flex items-center justify-between mb-6">
-      <div>
-        <h2 class="font-display font-bold text-2xl text-slate-800">Shopping List</h2>
-        <p class="text-sm text-slate-400 mt-0.5" id="shoppingWeekLabel"></p>
-      </div>
-      <div class="flex gap-2">
-        <button onclick="uncheckAll()"
-          class="text-xs px-3 py-2 border border-slate-200 hover:border-slate-300 rounded-lg text-slate-500 font-medium transition-colors">
-          Uncheck all
-        </button>
-      </div>
-    </div>
-
-    <!-- Progress bar -->
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-5 shadow-sm">
-      <div class="flex items-center justify-between text-sm mb-2">
-        <span class="text-slate-500">Progress</span>
-        <span class="font-semibold text-emerald-600" id="progressText">0 / 0 checked</span>
-      </div>
-      <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
-        <div id="progressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width:0%"></div>
-      </div>
-    </div>
-
-    <!-- Auto-generated items from meal plan -->
-    <div id="autoItemsSection">
-      <div class="flex items-center gap-2 mb-3">
-        <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wide">From your meal plan</h3>
-        <div class="flex-1 h-px bg-slate-200"></div>
-      </div>
-      <div id="autoItemsList" class="space-y-2 mb-6"></div>
-    </div>
-
-    <!-- Add custom item -->
-    <div class="flex items-center gap-2 mb-3">
-      <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wide">Custom items</h3>
-      <div class="flex-1 h-px bg-slate-200"></div>
-    </div>
-
-    <div class="flex gap-2 mb-4">
-      <input type="text" id="customItemInput" placeholder="Add an item (e.g. Olive oil, Sparkling water…)"
-        class="flex-1 px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none transition-all"
-        onkeydown="if(event.key==='Enter') addCustomItem()">
-      <button onclick="addCustomItem()"
-        class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm">
-        Add
-      </button>
-    </div>
-
-    <div id="customItemsList" class="space-y-2"></div>
-
-    <div id="emptyShoppingMsg" class="hidden text-center py-12">
-      <div class="text-5xl mb-3">🛒</div>
-      <h3 class="font-semibold text-slate-600 mb-1">Your list is empty</h3>
-      <p class="text-sm text-slate-400">Add meals to your planner to auto-generate ingredients, or add custom items above.</p>
-    </div>
-  </div>
-
-  <!-- ═══ MODAL: Food Detail ═══ -->
+  <!-- Food Detail Modal -->
   <div id="foodModal" class="fixed inset-0 z-50 hidden">
     <div class="modal-overlay absolute inset-0" onclick="closeModal()"></div>
-    <div class="modal-content absolute inset-4 md:inset-16 lg:inset-28 bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-      <div id="modalContent" class="flex-1 overflow-y-auto"></div>
+    <div class="modal-content absolute inset-4 md:inset-20 lg:inset-32 bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div id="modalContent" class="flex-1 overflow-y-auto">
+        <!-- Modal content loaded dynamically -->
+      </div>
     </div>
   </div>
 
-  <!-- ═══ MODAL: Favorites ═══ -->
+  <!-- Favorites Modal -->
   <div id="favoritesModal" class="fixed inset-0 z-50 hidden">
     <div class="modal-overlay absolute inset-0" onclick="closeFavoritesModal()"></div>
-    <div class="modal-content absolute inset-4 md:inset-16 lg:inset-28 bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-      <div class="p-6 border-b border-slate-100 flex items-center justify-between shrink-0">
-        <h2 class="text-xl font-bold text-slate-800">Your Favorites</h2>
-        <button onclick="closeFavoritesModal()"
-          class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors">
-          <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+    <div class="modal-content absolute inset-4 md:inset-20 lg:inset-32 bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div class="p-6 border-b border-gray-200 flex items-center justify-between">
+        <h2 class="text-2xl font-bold text-gray-800">Your Favorites</h2>
+        <button onclick="closeFavoritesModal()" class="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors">
+          <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
           </svg>
         </button>
       </div>
-      <div id="favoritesContent" class="flex-1 overflow-y-auto p-6"></div>
-    </div>
-  </div>
-
-  <!-- ═══ MODAL: Meal Selector ═══ -->
-  <div id="mealModal" class="fixed inset-0 z-50 hidden">
-    <div class="modal-overlay absolute inset-0" onclick="closeMealModal()"></div>
-    <div class="modal-content absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
-      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-        <div>
-          <h3 class="font-semibold text-slate-800" id="mealModalTitle">Add Meal</h3>
-          <p class="text-xs text-slate-400 mt-0.5" id="mealModalSubtitle"></p>
-        </div>
-        <button onclick="closeMealModal()"
-          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors">
-          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-      <div class="p-5">
-        <!-- Search foods -->
-        <div class="relative mb-3">
-          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-          </svg>
-          <input type="text" id="mealSearchInput" placeholder="Search food database…"
-            class="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none transition-all"
-            oninput="filterMealSearch(this.value)">
-        </div>
-        <!-- Food results -->
-        <div id="mealFoodList" class="max-h-52 overflow-y-auto space-y-1 mb-4"></div>
-        <!-- Custom meal input -->
-        <div class="border-t border-slate-100 pt-4">
-          <p class="text-xs text-slate-400 mb-2 font-medium">Or enter a custom meal name</p>
-          <div class="flex gap-2">
-            <input type="text" id="customMealInput" placeholder="e.g. Avocado toast, Caesar salad…"
-              class="flex-1 px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 focus:outline-none transition-all"
-              onkeydown="if(event.key==='Enter') saveCustomMeal()">
-            <button onclick="saveCustomMeal()"
-              class="px-4 py-2.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-sm font-semibold transition-colors">
-              Add
-            </button>
-          </div>
-        </div>
+      <div id="favoritesContent" class="flex-1 overflow-y-auto p-6">
+        <!-- Favorites loaded dynamically -->
       </div>
     </div>
   </div>
 
   <script>
-    // ═══════════════════════════════════════════
-    // STATE
-    // ═══════════════════════════════════════════
     let allFoods = [];
     let favorites = new Set();
-    let currentWeekStart = getMonday(new Date());
-    let mealPlan = []; // { id, day_of_week, meal_type, food_id, custom_name, food_name, calories }
-    let pendingSlot = null; // { dayOfWeek, mealType }
 
-    const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    const DAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const MEAL_TYPES = ['breakfast', 'lunch', 'dinner'];
-    const MEAL_LABELS = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
-    const MEAL_COLORS = {
-      breakfast: { cell: 'meal-cell-filled-breakfast', badge: 'bg-amber-100 text-amber-700' },
-      lunch:     { cell: 'meal-cell-filled-lunch',     badge: 'bg-sky-100 text-sky-700' },
-      dinner:    { cell: 'meal-cell-filled-dinner',    badge: 'bg-violet-100 text-violet-700' },
-    };
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      loadCategories();
+      loadFoods();
+      loadFavorites();
 
-    // Ingredient expansion map for shopping list
-    const INGREDIENT_MAP = {
-      'Apple':        [{ name: 'Apples', cat: 'Produce' }],
-      'Banana':       [{ name: 'Bananas', cat: 'Produce' }],
-      'Orange':       [{ name: 'Oranges', cat: 'Produce' }],
-      'Avocado':      [{ name: 'Avocados', cat: 'Produce' }],
-      'Spinach':      [{ name: 'Baby spinach', cat: 'Produce' }],
-      'Broccoli':     [{ name: 'Broccoli', cat: 'Produce' }],
-      'Sweet Potato': [{ name: 'Sweet potatoes', cat: 'Produce' }],
-      'Chicken Breast': [
-        { name: 'Chicken breast', cat: 'Meat & Seafood' },
-        { name: 'Olive oil', cat: 'Pantry' },
-        { name: 'Garlic', cat: 'Produce' },
-      ],
-      'Salmon':       [
-        { name: 'Salmon fillets', cat: 'Meat & Seafood' },
-        { name: 'Lemon', cat: 'Produce' },
-        { name: 'Fresh dill', cat: 'Produce' },
-        { name: 'Olive oil', cat: 'Pantry' },
-      ],
-      'Egg':          [{ name: 'Eggs', cat: 'Dairy & Eggs' }],
-      'Greek Yogurt': [{ name: 'Greek yogurt', cat: 'Dairy & Eggs' }],
-      'Almonds':      [{ name: 'Almonds', cat: 'Nuts & Snacks' }],
-      'Brown Rice':   [{ name: 'Brown rice', cat: 'Grains & Pasta' }],
-      'Oatmeal':      [
-        { name: 'Rolled oats', cat: 'Grains & Pasta' },
-        { name: 'Milk', cat: 'Dairy & Eggs' },
-      ],
-      'Quinoa':       [{ name: 'Quinoa', cat: 'Grains & Pasta' }],
-    };
+      document.getElementById('searchInput').addEventListener('input', debounce(filterFoods, 300));
+      document.getElementById('categoryFilter').addEventListener('change', filterFoods);
+    });
 
-    const FOOD_EMOJI = {
-      'Fruits': '🍎', 'Vegetables': '🥦', 'Proteins': '🍗',
-      'Grains': '🌾', 'Dairy': '🥛', 'Nuts & Seeds': '🥜',
-    };
-
-    // ═══════════════════════════════════════════
-    // UTILITIES
-    // ═══════════════════════════════════════════
-    function getMonday(d) {
-      const date = new Date(d);
-      const day = date.getDay();
-      const diff = date.getDate() - day + (day === 0 ? -6 : 1);
-      date.setDate(diff);
-      date.setHours(0, 0, 0, 0);
-      return date;
-    }
-
-    function weekStartStr(d) {
-      return d.toISOString().slice(0, 10);
-    }
-
-    function formatDate(d) {
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    }
-
-    function debounce(fn, ms) {
-      let t;
-      return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
-    }
-
-    function checkedKey(week, name) {
-      return `checked_${week}_${name}`;
-    }
-
-    // ═══════════════════════════════════════════
-    // TABS
-    // ═══════════════════════════════════════════
-    function switchTab(tab) {
-      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
-      document.getElementById(`tab-${tab}`).classList.remove('hidden');
-      document.getElementById(`tab-${tab}-btn`).classList.add('active');
-      if (tab === 'planner') loadMealPlan();
-      if (tab === 'shopping') loadShoppingList();
-    }
-
-    // ═══════════════════════════════════════════
-    // FOOD DATABASE
-    // ═══════════════════════════════════════════
     async function loadCategories() {
       const res = await fetch('/api/categories');
-      const cats = await res.json();
+      const categories = await res.json();
       const select = document.getElementById('categoryFilter');
-      cats.forEach(cat => {
-        const opt = document.createElement('option');
-        opt.value = cat; opt.textContent = cat;
-        select.appendChild(opt);
+      categories.forEach(cat => {
+        const option = document.createElement('option');
+        option.value = cat;
+        option.textContent = cat;
+        select.appendChild(option);
       });
     }
 
@@ -455,47 +215,56 @@
       const res = await fetch('/api/favorites');
       const favs = await res.json();
       favorites = new Set(favs.map(f => f.id));
-      document.getElementById('favCount').textContent = favorites.size;
+      updateFavoritesCount();
     }
 
     function renderFoods(foods) {
       const grid = document.getElementById('foodGrid');
-      const empty = document.getElementById('emptyState');
-      if (!foods.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
-      empty.classList.add('hidden');
-      grid.innerHTML = foods.map(f => `
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden card-hover cursor-pointer shadow-sm" onclick="openFoodDetail(${f.id})">
-          <div class="h-32 bg-gradient-to-br from-emerald-50 via-slate-50 to-amber-50 flex items-center justify-center relative">
-            <span class="text-5xl">${FOOD_EMOJI[f.category] || '🍽️'}</span>
-            <button onclick="event.stopPropagation(); toggleFavorite(${f.id})"
-              class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full ${favorites.has(f.id) ? 'bg-red-500 text-white' : 'bg-white/80 hover:bg-white text-slate-400'} flex items-center justify-center shadow transition-all">
-              <svg class="w-4 h-4" fill="${favorites.has(f.id) ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+      const emptyState = document.getElementById('emptyState');
+
+      if (foods.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      grid.innerHTML = foods.map(food => `
+        <div class="bg-white rounded-2xl shadow-md overflow-hidden card-hover cursor-pointer" onclick="openFoodDetail(${food.id})">
+          <div class="h-40 bg-gradient-to-br from-emerald-100 to-amber-100 flex items-center justify-center relative">
+            <div class="text-6xl">${getFoodEmoji(food.category)}</div>
+            <button
+              onclick="event.stopPropagation(); toggleFavorite(${food.id})"
+              class="absolute top-3 right-3 w-10 h-10 rounded-full ${favorites.has(food.id) ? 'bg-red-500 text-white' : 'bg-white/80 text-gray-600 hover:bg-white'} flex items-center justify-center transition-all shadow-md"
+            >
+              <svg class="w-5 h-5" fill="${favorites.has(food.id) ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
               </svg>
             </button>
           </div>
-          <div class="p-4">
-            <div class="flex items-start justify-between gap-2 mb-1">
-              <h3 class="font-semibold text-slate-800 text-sm leading-tight">${f.name}</h3>
-              <span class="shrink-0 text-xs px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-100">${f.category}</span>
+          <div class="p-5">
+            <div class="flex items-start justify-between mb-2">
+              <h3 class="font-semibold text-lg text-gray-800">${food.name}</h3>
+              <span class="text-xs px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full">${food.category}</span>
             </div>
-            <p class="text-xs text-slate-400 mb-2">${f.serving_size}</p>
+            <p class="text-sm text-gray-500 mb-3">${food.serving_size}</p>
             <div class="flex items-baseline gap-1 mb-3">
-              <span class="text-2xl font-bold text-emerald-600">${Math.round(f.calories)}</span>
-              <span class="text-xs text-slate-400">cal</span>
+              <span class="text-3xl font-bold text-emerald-600">${Math.round(food.calories)}</span>
+              <span class="text-sm text-gray-500">calories</span>
             </div>
-            <div class="grid grid-cols-3 gap-1.5 text-center">
-              <div class="bg-sky-50 rounded-lg py-1.5">
-                <div class="text-xs font-bold text-sky-600">${f.protein}g</div>
-                <div class="text-[10px] text-slate-400">Protein</div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-blue-50 rounded-lg py-2">
+                <div class="text-sm font-bold text-blue-600">${food.protein}g</div>
+                <div class="text-xs text-gray-500">Protein</div>
               </div>
-              <div class="bg-amber-50 rounded-lg py-1.5">
-                <div class="text-xs font-bold text-amber-500">${f.carbs}g</div>
-                <div class="text-[10px] text-slate-400">Carbs</div>
+              <div class="bg-amber-50 rounded-lg py-2">
+                <div class="text-sm font-bold text-amber-600">${food.carbs}g</div>
+                <div class="text-xs text-gray-500">Carbs</div>
               </div>
-              <div class="bg-violet-50 rounded-lg py-1.5">
-                <div class="text-xs font-bold text-violet-500">${f.fat}g</div>
-                <div class="text-[10px] text-slate-400">Fat</div>
+              <div class="bg-purple-50 rounded-lg py-2">
+                <div class="text-sm font-bold text-purple-600">${food.fat}g</div>
+                <div class="text-xs text-gray-500">Fat</div>
               </div>
             </div>
           </div>
@@ -505,69 +274,129 @@
 
     function updateStats(foods) {
       document.getElementById('totalFoods').textContent = foods.length;
-      document.getElementById('totalCategories').textContent = new Set(foods.map(f => f.category)).size;
-      document.getElementById('avgProtein').textContent = (foods.reduce((s,f)=>s+f.protein,0)/foods.length).toFixed(1);
-      document.getElementById('avgCalories').textContent = Math.round(foods.reduce((s,f)=>s+f.calories,0)/foods.length);
+      const categories = new Set(foods.map(f => f.category));
+      document.getElementById('totalCategories').textContent = categories.size;
+      const avgProtein = (foods.reduce((sum, f) => sum + f.protein, 0) / foods.length).toFixed(1);
+      const avgCalories = Math.round(foods.reduce((sum, f) => sum + f.calories, 0) / foods.length);
+      document.getElementById('avgProtein').textContent = avgProtein;
+      document.getElementById('avgCalories').textContent = avgCalories;
     }
 
     function filterFoods() {
       const search = document.getElementById('searchInput').value.toLowerCase();
-      const cat = document.getElementById('categoryFilter').value;
+      const category = document.getElementById('categoryFilter').value;
+
       let filtered = allFoods;
-      if (search) filtered = filtered.filter(f => f.name.toLowerCase().includes(search));
-      if (cat) filtered = filtered.filter(f => f.category === cat);
+
+      if (search) {
+        filtered = filtered.filter(f => f.name.toLowerCase().includes(search));
+      }
+
+      if (category) {
+        filtered = filtered.filter(f => f.category === category);
+      }
+
       renderFoods(filtered);
     }
 
     async function openFoodDetail(id) {
       const res = await fetch(`/api/foods/${id}`);
-      const f = await res.json();
-      const maxP = 35, maxC = 50, maxF = 25;
+      const food = await res.json();
+
+      const maxCalories = 500;
+      const maxProtein = 35;
+      const maxCarbs = 50;
+      const maxFat = 25;
+
       document.getElementById('modalContent').innerHTML = `
         <div class="relative">
-          <button onclick="closeModal()" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center z-10 transition-colors hover:bg-slate-50">
-            <svg class="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          <button onclick="closeModal()" class="absolute top-4 right-4 w-12 h-12 rounded-full bg-white/90 hover:bg-white shadow-lg flex items-center justify-center transition-colors z-10">
+            <svg class="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
           </button>
-          <div class="bg-gradient-to-br from-emerald-500 to-emerald-700 px-8 py-10 text-white text-center">
-            <div class="text-7xl mb-3">${FOOD_EMOJI[f.category] || '🍽️'}</div>
-            <h2 class="font-display text-3xl font-bold mb-2">${f.name}</h2>
-            <div class="flex items-center justify-center gap-3 text-sm">
-              <span class="px-3 py-1 bg-white/20 rounded-full">${f.category}</span>
-              <span class="px-3 py-1 bg-white/20 rounded-full">${f.serving_size}</span>
+
+          <!-- Header -->
+          <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 px-8 py-12 text-white">
+            <div class="text-center">
+              <div class="text-8xl mb-4">${getFoodEmoji(food.category)}</div>
+              <h2 class="font-display text-4xl font-bold mb-2">${food.name}</h2>
+              <div class="flex items-center justify-center gap-4">
+                <span class="px-3 py-1 bg-white/20 rounded-full">${food.category}</span>
+                <span class="px-3 py-1 bg-white/20 rounded-full">${food.serving_size}</span>
+              </div>
             </div>
           </div>
-          <div class="p-7">
-            <div class="bg-amber-50 rounded-2xl p-5 mb-7 text-center border border-amber-100">
-              <div class="text-xs text-amber-600 font-semibold uppercase tracking-wide mb-1">Calories per serving</div>
-              <div class="text-5xl font-bold text-amber-600">${Math.round(f.calories)}</div>
+
+          <!-- Content -->
+          <div class="p-8">
+            <!-- Calories Highlight -->
+            <div class="bg-gradient-to-r from-amber-50 to-orange-50 rounded-2xl p-6 mb-8 text-center">
+              <div class="text-sm text-amber-700 font-medium mb-1">Calories</div>
+              <div class="text-5xl font-bold text-amber-600">${Math.round(food.calories)}</div>
+              <div class="text-sm text-gray-500 mt-1">per serving</div>
             </div>
-            <h3 class="font-semibold text-slate-700 mb-4">Macronutrients</h3>
-            <div class="space-y-3 mb-7">
-              ${[['Protein', f.protein, maxP, 'sky'],['Carbs', f.carbs, maxC, 'amber'],['Fat', f.fat, maxF, 'violet']].map(([lbl,val,max,color]) => `
+
+            <!-- Macronutrients -->
+            <h3 class="text-xl font-bold text-gray-800 mb-4">Macronutrients</h3>
+            <div class="space-y-4 mb-8">
               <div>
-                <div class="flex justify-between text-sm mb-1">
-                  <span class="text-slate-600">${lbl}</span>
-                  <span class="font-bold text-${color}-600">${val}g</span>
+                <div class="flex justify-between mb-1">
+                  <span class="font-medium text-gray-700">Protein</span>
+                  <span class="font-bold text-blue-600">${food.protein}g</span>
                 </div>
-                <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                  <div class="nutrient-bar h-full bg-${color}-400 rounded-full" style="width:${Math.min((val/max)*100,100)}%"></div>
+                <div class="h-3 bg-gray-100 rounded-full overflow-hidden">
+                  <div class="nutrient-bar h-full bg-gradient-to-r from-blue-400 to-blue-600 rounded-full" style="width: ${Math.min((food.protein / maxProtein) * 100, 100)}%"></div>
                 </div>
-              </div>`).join('')}
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="font-medium text-gray-700">Carbohydrates</span>
+                  <span class="font-bold text-amber-600">${food.carbs}g</span>
+                </div>
+                <div class="h-3 bg-gray-100 rounded-full overflow-hidden">
+                  <div class="nutrient-bar h-full bg-gradient-to-r from-amber-400 to-amber-600 rounded-full" style="width: ${Math.min((food.carbs / maxCarbs) * 100, 100)}%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="font-medium text-gray-700">Fat</span>
+                  <span class="font-bold text-purple-600">${food.fat}g</span>
+                </div>
+                <div class="h-3 bg-gray-100 rounded-full overflow-hidden">
+                  <div class="nutrient-bar h-full bg-gradient-to-r from-purple-400 to-purple-600 rounded-full" style="width: ${Math.min((food.fat / maxFat) * 100, 100)}%"></div>
+                </div>
+              </div>
             </div>
-            ${f.fiber || f.sugar ? `
-            <h3 class="font-semibold text-slate-700 mb-3">More Info</h3>
-            <div class="grid grid-cols-2 gap-3">
-              ${f.fiber != null ? `<div class="bg-emerald-50 rounded-xl p-3 border border-emerald-100"><div class="text-xs text-slate-500">Fiber</div><div class="text-xl font-bold text-emerald-600">${f.fiber}g</div></div>` : ''}
-              ${f.sugar != null ? `<div class="bg-pink-50 rounded-xl p-3 border border-pink-100"><div class="text-xs text-slate-500">Sugar</div><div class="text-xl font-bold text-pink-500">${f.sugar}g</div></div>` : ''}
-            </div>` : ''}
-            <button onclick="toggleFavorite(${f.id}); openFoodDetail(${f.id})"
-              class="w-full mt-6 py-3 rounded-xl font-semibold text-sm transition-all ${favorites.has(f.id) ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
-              ${favorites.has(f.id) ? '❤️ Remove from Favorites' : '🤍 Add to Favorites'}
+
+            <!-- Additional Info -->
+            <h3 class="text-xl font-bold text-gray-800 mb-4">Additional Info</h3>
+            <div class="grid grid-cols-2 gap-4">
+              ${food.fiber !== null ? `
+              <div class="bg-emerald-50 rounded-xl p-4">
+                <div class="text-sm text-gray-500">Fiber</div>
+                <div class="text-2xl font-bold text-emerald-600">${food.fiber}g</div>
+              </div>
+              ` : ''}
+              ${food.sugar !== null ? `
+              <div class="bg-pink-50 rounded-xl p-4">
+                <div class="text-sm text-gray-500">Sugar</div>
+                <div class="text-2xl font-bold text-pink-600">${food.sugar}g</div>
+              </div>
+              ` : ''}
+            </div>
+
+            <!-- Favorite Button -->
+            <button
+              onclick="toggleFavorite(${food.id}); openFoodDetail(${food.id})"
+              class="w-full mt-8 py-4 rounded-xl font-semibold text-lg transition-all ${favorites.has(food.id) ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-emerald-500 text-white hover:bg-emerald-600'}"
+            >
+              ${favorites.has(food.id) ? '❤️ Remove from Favorites' : '🤍 Add to Favorites'}
             </button>
           </div>
-        </div>`;
+        </div>
+      `;
+
       document.getElementById('foodModal').classList.remove('hidden');
       document.body.style.overflow = 'hidden';
     }
@@ -585,33 +414,49 @@
         await fetch(`/api/favorites/${foodId}`, { method: 'POST' });
         favorites.add(foodId);
       }
+      updateFavoritesCount();
+      renderFoods(allFoods);
+    }
+
+    function updateFavoritesCount() {
       document.getElementById('favCount').textContent = favorites.size;
-      renderFoods(allFoods.filter(f => {
-        const search = document.getElementById('searchInput').value.toLowerCase();
-        const cat = document.getElementById('categoryFilter').value;
-        return (!search || f.name.toLowerCase().includes(search)) && (!cat || f.category === cat);
-      }));
     }
 
     async function openFavoritesModal() {
       const res = await fetch('/api/favorites');
-      const favs = await res.json();
+      const favFoods = await res.json();
+
       const content = document.getElementById('favoritesContent');
-      if (!favs.length) {
-        content.innerHTML = `<div class="text-center py-10"><div class="text-5xl mb-3">💚</div><p class="font-medium text-slate-600">No favorites yet</p><p class="text-sm text-slate-400 mt-1">Click the heart on any food card to save it here.</p></div>`;
+
+      if (favFoods.length === 0) {
+        content.innerHTML = `
+          <div class="text-center py-12">
+            <div class="text-6xl mb-4">💚</div>
+            <h3 class="text-xl font-semibold text-gray-700 mb-2">No favorites yet</h3>
+            <p class="text-gray-500">Click the heart on any food to save it here</p>
+          </div>
+        `;
       } else {
-        content.innerHTML = `<div class="grid sm:grid-cols-2 gap-3">${favs.map(f => `
-          <div class="flex items-center gap-3 bg-slate-50 rounded-xl p-3 border border-slate-100">
-            <span class="text-3xl">${FOOD_EMOJI[f.category] || '🍽️'}</span>
-            <div class="flex-1 min-w-0">
-              <p class="font-semibold text-slate-800 truncate">${f.name}</p>
-              <p class="text-xs text-slate-400">${Math.round(f.calories)} cal · ${f.protein}g protein</p>
-            </div>
-            <button onclick="toggleFavorite(${f.id}); openFavoritesModal()" class="text-red-400 hover:text-red-600 transition-colors">
-              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
-            </button>
-          </div>`).join('')}</div>`;
+        content.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${favFoods.map(food => `
+              <div class="flex items-center gap-4 bg-gray-50 rounded-xl p-4">
+                <div class="text-4xl">${getFoodEmoji(food.category)}</div>
+                <div class="flex-1">
+                  <h4 class="font-semibold text-gray-800">${food.name}</h4>
+                  <p class="text-sm text-gray-500">${Math.round(food.calories)} cal · ${food.protein}g protein</p>
+                </div>
+                <button onclick="toggleFavorite(${food.id}); openFavoritesModal()" class="text-red-500 hover:text-red-600">
+                  <svg class="w-6 h-6" fill="currentColor" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                  </svg>
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        `;
       }
+
       document.getElementById('favoritesModal').classList.remove('hidden');
       document.body.style.overflow = 'hidden';
     }
@@ -621,379 +466,38 @@
       document.body.style.overflow = '';
     }
 
-    // ═══════════════════════════════════════════
-    // MEAL PLANNER
-    // ═══════════════════════════════════════════
-    function updateWeekLabels() {
-      const end = new Date(currentWeekStart);
-      end.setDate(end.getDate() + 6);
-      document.getElementById('weekLabel').textContent = `Week of ${formatDate(currentWeekStart)} – ${formatDate(end)}`;
-      document.getElementById('weekSubLabel').textContent = weekStartStr(currentWeekStart);
-      document.getElementById('shoppingWeekLabel').textContent = `Week of ${formatDate(currentWeekStart)} – ${formatDate(end)}`;
+    function getFoodEmoji(category) {
+      const emojis = {
+        'Fruits': '🍎',
+        'Vegetables': '🥦',
+        'Proteins': '🍗',
+        'Grains': '🌾',
+        'Dairy': '🥛',
+        'Nuts & Seeds': '🥜',
+      };
+      return emojis[category] || '🍽️';
+    }
 
-      // Update day headers with dates
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(currentWeekStart);
-        d.setDate(d.getDate() + i);
-        const isToday = d.toDateString() === new Date().toDateString();
-        document.getElementById(`dayHeader-${i}`).innerHTML = `
-          <div class="${isToday ? 'text-emerald-600 font-bold' : 'text-slate-600 font-semibold'} text-sm">${DAYS_SHORT[i]}</div>
-          <div class="${isToday ? 'text-emerald-500' : 'text-slate-400'} text-xs mt-0.5">${d.getDate()}</div>
-        `;
+    function debounce(func, wait) {
+      let timeout;
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout);
+          func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+      };
+    }
+
+    document.getElementById('favoritesBtn').addEventListener('click', openFavoritesModal);
+
+    // Close modals on escape
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closeFavoritesModal();
       }
-    }
-
-    function changeWeek(dir) {
-      currentWeekStart.setDate(currentWeekStart.getDate() + dir * 7);
-      updateWeekLabels();
-      loadMealPlan();
-    }
-
-    async function loadMealPlan() {
-      updateWeekLabels();
-      const res = await fetch(`/api/meal-plan?week=${weekStartStr(currentWeekStart)}`);
-      mealPlan = await res.json();
-      renderMealGrid();
-      renderCalorieFooter();
-    }
-
-    function getMeal(day, mealType) {
-      return mealPlan.find(m => m.day_of_week === day && m.meal_type === mealType) || null;
-    }
-
-    function renderMealGrid() {
-      const grid = document.getElementById('mealGrid');
-      grid.innerHTML = MEAL_TYPES.map(mType => `
-        <div class="grid grid-cols-8 border-b border-slate-100 last:border-b-0">
-          <div class="py-3 px-3 flex items-center">
-            <span class="text-xs font-semibold uppercase tracking-wide ${mType==='breakfast'?'text-amber-500':mType==='lunch'?'text-sky-500':'text-violet-500'}">${MEAL_LABELS[mType]}</span>
-          </div>
-          ${[0,1,2,3,4,5,6].map(day => {
-            const meal = getMeal(day, mType);
-            const colors = MEAL_COLORS[mType];
-            if (!meal) {
-              return `<div class="border-l border-slate-100 p-1.5">
-                <button onclick="openMealModal(${day},'${mType}')"
-                  class="meal-cell meal-cell-empty w-full rounded-xl flex flex-col items-center justify-center gap-1 text-slate-300 hover:text-emerald-500 cursor-pointer p-2 transition-all">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                  <span class="text-[10px] font-medium">Add</span>
-                </button>
-              </div>`;
-            }
-            const name = meal.food_name || meal.custom_name || '';
-            const cal = meal.calories ? `${Math.round(meal.calories)} cal` : '';
-            return `<div class="border-l border-slate-100 p-1.5">
-              <div class="meal-cell ${colors.cell} w-full rounded-xl p-2 relative cursor-pointer" onclick="openMealModal(${day},'${mType}')">
-                <button onclick="event.stopPropagation(); removeMeal(${meal.id})"
-                  class="absolute top-1 right-1 w-5 h-5 rounded-full bg-white/80 hover:bg-white text-slate-400 hover:text-red-500 flex items-center justify-center shadow-sm transition-colors">
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-                <p class="text-xs font-semibold text-slate-700 leading-tight pr-4 line-clamp-2">${name}</p>
-                ${cal ? `<span class="text-[10px] ${colors.badge} px-1.5 py-0.5 rounded-full font-medium mt-1 inline-block">${cal}</span>` : ''}
-              </div>
-            </div>`;
-          }).join('')}
-        </div>
-      `).join('');
-    }
-
-    function renderCalorieFooter() {
-      const footer = document.getElementById('calorieFooter');
-      footer.innerHTML = [0,1,2,3,4,5,6].map(day => {
-        const dayMeals = mealPlan.filter(m => m.day_of_week === day && m.calories);
-        const total = Math.round(dayMeals.reduce((s,m) => s + (m.calories || 0), 0));
-        const isToday = (() => {
-          const d = new Date(currentWeekStart);
-          d.setDate(d.getDate() + day);
-          return d.toDateString() === new Date().toDateString();
-        })();
-        return `<div class="text-center py-2 rounded-xl ${isToday ? 'bg-emerald-50 border border-emerald-200' : 'bg-slate-50'}">
-          <div class="text-xs font-semibold ${total > 0 ? 'text-emerald-600' : 'text-slate-300'}">${total > 0 ? total + ' cal' : '—'}</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">${DAYS_SHORT[day]}</div>
-        </div>`;
-      }).join('');
-    }
-
-    async function removeMeal(mealId) {
-      await fetch(`/api/meal-plan/${mealId}`, { method: 'DELETE' });
-      await loadMealPlan();
-    }
-
-    // Meal selector modal
-    function openMealModal(day, mealType) {
-      pendingSlot = { day, mealType };
-      const existing = getMeal(day, mealType);
-      document.getElementById('mealModalTitle').textContent = existing ? `Change meal` : `Add meal`;
-      document.getElementById('mealModalSubtitle').textContent = `${DAYS[day]}, ${MEAL_LABELS[mealType]}`;
-      document.getElementById('mealSearchInput').value = '';
-      document.getElementById('customMealInput').value = '';
-      filterMealSearch('');
-      document.getElementById('mealModal').classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
-      setTimeout(() => document.getElementById('mealSearchInput').focus(), 50);
-    }
-
-    function closeMealModal() {
-      document.getElementById('mealModal').classList.add('hidden');
-      document.body.style.overflow = '';
-      pendingSlot = null;
-    }
-
-    function filterMealSearch(query) {
-      const q = query.toLowerCase();
-      const filtered = q ? allFoods.filter(f => f.name.toLowerCase().includes(q)) : allFoods;
-      const list = document.getElementById('mealFoodList');
-      if (!filtered.length) {
-        list.innerHTML = `<p class="text-sm text-slate-400 text-center py-3">No foods found</p>`;
-        return;
-      }
-      list.innerHTML = filtered.slice(0, 20).map(f => `
-        <button onclick="saveFoodMeal(${f.id})"
-          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-left transition-colors group">
-          <span class="text-2xl">${FOOD_EMOJI[f.category] || '🍽️'}</span>
-          <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium text-slate-700 group-hover:text-emerald-700">${f.name}</p>
-            <p class="text-xs text-slate-400">${f.category} · ${Math.round(f.calories)} cal</p>
-          </div>
-          <svg class="w-4 h-4 text-slate-300 group-hover:text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-          </svg>
-        </button>
-      `).join('');
-    }
-
-    async function saveFoodMeal(foodId) {
-      if (!pendingSlot) return;
-      await fetch('/api/meal-plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          week_start: weekStartStr(currentWeekStart),
-          day_of_week: pendingSlot.day,
-          meal_type: pendingSlot.mealType,
-          food_id: foodId,
-          custom_name: null,
-        }),
-      });
-      closeMealModal();
-      await loadMealPlan();
-    }
-
-    async function saveCustomMeal() {
-      const name = document.getElementById('customMealInput').value.trim();
-      if (!name || !pendingSlot) return;
-      await fetch('/api/meal-plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          week_start: weekStartStr(currentWeekStart),
-          day_of_week: pendingSlot.day,
-          meal_type: pendingSlot.mealType,
-          food_id: null,
-          custom_name: name,
-        }),
-      });
-      closeMealModal();
-      await loadMealPlan();
-    }
-
-    // ═══════════════════════════════════════════
-    // SHOPPING LIST
-    // ═══════════════════════════════════════════
-    async function loadShoppingList() {
-      updateWeekLabels();
-      const res = await fetch(`/api/shopping-list?week=${weekStartStr(currentWeekStart)}`);
-      const { planFoods, customItems } = await res.json();
-      renderAutoItems(planFoods);
-      renderCustomItems(customItems);
-      updateProgress();
-    }
-
-    function renderAutoItems(planFoods) {
-      // Expand foods to grocery ingredients, deduplicate
-      const seen = new Set();
-      const grouped = {}; // cat → [{ name }]
-
-      for (const food of planFoods) {
-        const ingredients = INGREDIENT_MAP[food.name] || [{ name: food.name, cat: food.category || 'Other' }];
-        for (const ing of ingredients) {
-          if (!seen.has(ing.name)) {
-            seen.add(ing.name);
-            if (!grouped[ing.cat]) grouped[ing.cat] = [];
-            grouped[ing.cat].push(ing.name);
-          }
-        }
-      }
-
-      const section = document.getElementById('autoItemsList');
-      const week = weekStartStr(currentWeekStart);
-
-      if (!Object.keys(grouped).length) {
-        section.innerHTML = `<p class="text-sm text-slate-400 bg-slate-50 rounded-xl p-4 text-center">No meals planned yet — add meals in the <button onclick="switchTab('planner')" class="text-emerald-600 font-semibold underline-offset-2 hover:underline">Meal Planner</button>.</p>`;
-        updateProgress();
-        return;
-      }
-
-      const catOrder = ['Produce', 'Meat & Seafood', 'Dairy & Eggs', 'Grains & Pasta', 'Pantry', 'Nuts & Snacks', 'Other'];
-      const sortedCats = [...catOrder.filter(c => grouped[c]), ...Object.keys(grouped).filter(c => !catOrder.includes(c))];
-
-      section.innerHTML = sortedCats.map(cat => `
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden mb-3">
-          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-100">
-            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">${cat}</span>
-          </div>
-          <div class="divide-y divide-slate-50">
-            ${grouped[cat].map(name => {
-              const isChecked = localStorage.getItem(checkedKey(week, name)) === 'true';
-              return `<label class="check-item ${isChecked ? 'checked' : ''} flex items-center gap-3 px-4 py-3 hover:bg-slate-50 cursor-pointer transition-colors slide-in" data-name="${name}">
-                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleAutoItem('${name.replace(/'/g,"\\'")}', this.checked)"
-                  class="w-4 h-4 rounded cursor-pointer">
-                <span class="text-sm text-slate-700 select-none">${name}</span>
-              </label>`;
-            }).join('')}
-          </div>
-        </div>
-      `).join('');
-
-      updateProgress();
-    }
-
-    function toggleAutoItem(name, checked) {
-      const week = weekStartStr(currentWeekStart);
-      localStorage.setItem(checkedKey(week, name), checked);
-      // Update the label class
-      document.querySelectorAll(`[data-name="${name}"]`).forEach(el => {
-        el.classList.toggle('checked', checked);
-      });
-      updateProgress();
-    }
-
-    function renderCustomItems(items) {
-      const list = document.getElementById('customItemsList');
-      if (!items.length) { list.innerHTML = ''; updateProgress(); return; }
-      list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-50">
-        ${items.map(item => `
-          <div class="check-item ${item.checked ? 'checked' : ''} flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors slide-in" id="custom-${item.id}">
-            <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleCustomItem(${item.id}, this.checked)"
-              class="w-4 h-4 rounded cursor-pointer shrink-0">
-            <label onclick="void(0)" class="flex-1 text-sm text-slate-700 cursor-pointer select-none">${item.name}</label>
-            <button onclick="deleteCustomItem(${item.id})" class="text-slate-300 hover:text-red-400 transition-colors shrink-0 ml-2">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-              </svg>
-            </button>
-          </div>`).join('')}
-      </div>`;
-      updateProgress();
-    }
-
-    async function toggleCustomItem(id, checked) {
-      await fetch(`/api/shopping-list/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ checked }),
-      });
-      const row = document.getElementById(`custom-${id}`);
-      if (row) row.classList.toggle('checked', checked);
-      updateProgress();
-    }
-
-    async function deleteCustomItem(id) {
-      await fetch(`/api/shopping-list/${id}`, { method: 'DELETE' });
-      const row = document.getElementById(`custom-${id}`);
-      if (row) row.remove();
-      updateProgress();
-    }
-
-    async function addCustomItem() {
-      const input = document.getElementById('customItemInput');
-      const name = input.value.trim();
-      if (!name) return;
-      const res = await fetch('/api/shopping-list', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ week_start: weekStartStr(currentWeekStart), name }),
-      });
-      const { id } = await res.json();
-      input.value = '';
-      // Append item without full reload
-      const list = document.getElementById('customItemsList');
-      if (!list.querySelector('div')) {
-        list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-50"></div>`;
-      }
-      const container = list.querySelector('div');
-      const el = document.createElement('div');
-      el.className = 'check-item flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors slide-in';
-      el.id = `custom-${id}`;
-      el.innerHTML = `
-        <input type="checkbox" onchange="toggleCustomItem(${id}, this.checked)" class="w-4 h-4 rounded cursor-pointer shrink-0">
-        <label class="flex-1 text-sm text-slate-700 cursor-pointer select-none">${name}</label>
-        <button onclick="deleteCustomItem(${id})" class="text-slate-300 hover:text-red-400 transition-colors shrink-0 ml-2">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-          </svg>
-        </button>`;
-      container.appendChild(el);
-      updateProgress();
-    }
-
-    function updateProgress() {
-      const week = weekStartStr(currentWeekStart);
-      const allCheckboxes = document.querySelectorAll('#tab-shopping input[type=checkbox]');
-      const total = allCheckboxes.length;
-      const checked = [...allCheckboxes].filter(cb => cb.checked).length;
-      document.getElementById('progressText').textContent = `${checked} / ${total} checked`;
-      document.getElementById('progressBar').style.width = total > 0 ? `${(checked/total)*100}%` : '0%';
-
-      const isEmpty = total === 0 && !document.querySelector('#customItemsList div');
-      document.getElementById('emptyShoppingMsg').classList.toggle('hidden', total > 0);
-    }
-
-    function uncheckAll() {
-      const week = weekStartStr(currentWeekStart);
-      // Uncheck auto items
-      document.querySelectorAll('#autoItemsList [data-name]').forEach(label => {
-        const name = label.dataset.name;
-        localStorage.removeItem(checkedKey(week, name));
-        label.classList.remove('checked');
-        const cb = label.querySelector('input');
-        if (cb) cb.checked = false;
-      });
-      // Uncheck custom items (update DB)
-      document.querySelectorAll('#customItemsList input[type=checkbox]:checked').forEach(async cb => {
-        const id = cb.closest('[id^="custom-"]')?.id?.replace('custom-','');
-        if (id) {
-          await fetch(`/api/shopping-list/${id}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ checked: false }),
-          });
-          cb.checked = false;
-          cb.closest('.check-item').classList.remove('checked');
-        }
-      });
-      updateProgress();
-    }
-
-    // ═══════════════════════════════════════════
-    // INIT
-    // ═══════════════════════════════════════════
-    document.addEventListener('DOMContentLoaded', () => {
-      loadCategories();
-      loadFoods();
-      loadFavorites();
-
-      const debouncedFilter = debounce(filterFoods, 300);
-      document.getElementById('searchInput').addEventListener('input', debouncedFilter);
-      document.getElementById('categoryFilter').addEventListener('change', filterFoods);
-
-      document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') {
-          closeModal();
-          closeFavoritesModal();
-          closeMealModal();
-        }
-      });
     });
   </script>
 </body>

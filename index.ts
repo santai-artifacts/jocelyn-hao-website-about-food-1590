@@ -1,8 +1,11 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import Database from 'bun:sqlite';
+import { mkdirSync } from 'fs';
 
-const db = new Database(process.env.DATABASE_URL || './data/nutrition.db');
+const dbPath = process.env.DATABASE_URL || `${import.meta.dir}/data/nutrition.db`;
+mkdirSync(`${import.meta.dir}/data`, { recursive: true });
+const db = new Database(dbPath);
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS foods (
